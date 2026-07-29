@@ -12,6 +12,8 @@ public class TaskDTO {
     private Long id;
     private String title;
     private String description;
+    private Long dueDateTimestamp;
+    private String dueBy;
     private TaskStatus status;
     private LocalDateTime createdAt;
 }

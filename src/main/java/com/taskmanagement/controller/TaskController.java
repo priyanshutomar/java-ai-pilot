@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -89,6 +90,7 @@ public class TaskController {
         Task task = Task.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
+                .dueDateTimestamp(request.getDueDateTimestamp())
                 .status(request.getStatus())
                 .build();
 
@@ -110,6 +112,7 @@ public class TaskController {
                 .map(task -> {
                     task.setTitle(request.getTitle());
                     task.setDescription(request.getDescription());
+                    task.setDueDateTimestamp(request.getDueDateTimestamp());
                     if (request.getStatus() != null) {
                         task.setStatus(request.getStatus());
                     }
@@ -141,8 +144,17 @@ public class TaskController {
                 .id(task.getId())
                 .title(task.getTitle())
                 .description(task.getDescription())
+                .dueDateTimestamp(task.getDueDateTimestamp())
+                .dueBy(toDueBy(task.getDueDateTimestamp()))
                 .status(task.getStatus())
                 .createdAt(task.getCreatedAt())
                 .build();
+    }
+
+    private String toDueBy(Long dueDateTimestamp) {
+        if (dueDateTimestamp == null) {
+            return null;
+        }
+        return Instant.ofEpochMilli(dueDateTimestamp).toString();
     }
 }

@@ -16,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,7 +46,8 @@ class TaskControllerTest {
 
     @Test
     void getAllTasksReturnsPagedTasks() throws Exception {
-        Task task = task(1L, "Write tests", "Controller coverage", TaskStatus.TODO);
+        long dueDateTimestamp = Instant.parse("2024-01-05T12:30:00Z").toEpochMilli();
+        Task task = task(1L, "Write tests", "Controller coverage", dueDateTimestamp, TaskStatus.TODO);
         Page<Task> page = new PageImpl<>(List.of(task), PageRequest.of(0, 10), 1);
         when(taskRepository.findAll(any(PageRequest.class))).thenReturn(page);
 
@@ -53,6 +55,8 @@ class TaskControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(1))
                 .andExpect(jsonPath("$.content[0].title").value("Write tests"))
+                .andExpect(jsonPath("$.content[0].dueDateTimestamp").value(dueDateTimestamp))
+                .andExpect(jsonPath("$.content[0].dueBy").value("2024-01-05T12:30:00Z"))
                 .andExpect(jsonPath("$.content[0].status").value("TODO"))
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(10))
@@ -65,12 +69,14 @@ class TaskControllerTest {
 
     @Test
     void getAllTasksFiltersByStatusWhenProvided() throws Exception {
-        Task task = task(2L, "Review PR", "In progress", TaskStatus.IN_PROGRESS);
+        long dueDateTimestamp = Instant.parse("2024-01-06T08:00:00Z").toEpochMilli();
+        Task task = task(2L, "Review PR", "In progress", dueDateTimestamp, TaskStatus.IN_PROGRESS);
         Page<Task> page = new PageImpl<>(List.of(task), PageRequest.of(0, 10), 1);
         when(taskRepository.findByStatus(eq(TaskStatus.IN_PROGRESS), any(PageRequest.class))).thenReturn(page);
 
         mockMvc.perform(get("/tasks").param("status", "IN_PROGRESS"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].dueBy").value("2024-01-06T08:00:00Z"))
                 .andExpect(jsonPath("$.content[0].status").value("IN_PROGRESS"));
 
         verify(taskRepository).findByStatus(eq(TaskStatus.IN_PROGRESS), any(PageRequest.class));
@@ -79,12 +85,13 @@ class TaskControllerTest {
 
     @Test
     void getTaskByIdReturnsTaskWhenFound() throws Exception {
-        Task task = task(3L, "Ship feature", "Done", TaskStatus.DONE);
+        Task task = task(3L, "Ship feature", "Done", Instant.parse("2024-01-07T18:45:00Z").toEpochMilli(), TaskStatus.DONE);
         when(taskRepository.findById(3L)).thenReturn(Optional.of(task));
 
         mockMvc.perform(get("/tasks/3"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(3))
+                .andExpect(jsonPath("$.dueBy").value("2024-01-07T18:45:00Z"))
                 .andExpect(jsonPath("$.status").value("DONE"));
     }
 
@@ -101,9 +108,10 @@ class TaskControllerTest {
         TaskRequest request = TaskRequest.builder()
                 .title("Create controller tests")
                 .description("Basic coverage")
+                .dueDateTimestamp(Instant.parse("2024-01-08T09:15:00Z").toEpochMilli())
                 .status(TaskStatus.TODO)
                 .build();
-        Task savedTask = task(10L, request.getTitle(), request.getDescription(), request.getStatus());
+        Task savedTask = task(10L, request.getTitle(), request.getDescription(), request.getDueDateTimestamp(), request.getStatus());
         when(taskRepository.save(any(Task.class))).thenReturn(savedTask);
 
         mockMvc.perform(post("/tasks")
@@ -112,6 +120,7 @@ class TaskControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(10))
                 .andExpect(jsonPath("$.title").value("Create controller tests"))
+                .andExpect(jsonPath("$.dueBy").value("2024-01-08T09:15:00Z"))
                 .andExpect(jsonPath("$.status").value("TODO"));
 
         verify(taskRepository).save(any(Task.class));
@@ -119,13 +128,14 @@ class TaskControllerTest {
 
     @Test
     void updateTaskReturnsUpdatedTask() throws Exception {
-        Task existingTask = task(11L, "Old title", "Old description", TaskStatus.TODO);
+        Task existingTask = task(11L, "Old title", "Old description", Instant.parse("2024-01-04T07:20:00Z").toEpochMilli(), TaskStatus.TODO);
         TaskRequest request = TaskRequest.builder()
                 .title("Updated title")
                 .description("Updated description")
+                .dueDateTimestamp(Instant.parse("2024-01-09T11:00:00Z").toEpochMilli())
                 .status(TaskStatus.DONE)
                 .build();
-        Task updatedTask = task(11L, request.getTitle(), request.getDescription(), request.getStatus());
+        Task updatedTask = task(11L, request.getTitle(), request.getDescription(), request.getDueDateTimestamp(), request.getStatus());
         when(taskRepository.findById(11L)).thenReturn(Optional.of(existingTask));
         when(taskRepository.save(any(Task.class))).thenReturn(updatedTask);
 
@@ -135,12 +145,13 @@ class TaskControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(11))
                 .andExpect(jsonPath("$.title").value("Updated title"))
+                .andExpect(jsonPath("$.dueBy").value("2024-01-09T11:00:00Z"))
                 .andExpect(jsonPath("$.status").value("DONE"));
     }
 
     @Test
     void deleteTaskReturnsNoContentWhenFound() throws Exception {
-        Task task = task(12L, "Remove task", "Delete flow", TaskStatus.TODO);
+        Task task = task(12L, "Remove task", "Delete flow", Instant.parse("2024-01-10T14:30:00Z").toEpochMilli(), TaskStatus.TODO);
         when(taskRepository.findById(12L)).thenReturn(Optional.of(task));
 
         mockMvc.perform(delete("/tasks/12"))
@@ -149,11 +160,12 @@ class TaskControllerTest {
         verify(taskRepository).delete(task);
     }
 
-    private Task task(Long id, String title, String description, TaskStatus status) {
+    private Task task(Long id, String title, String description, Long dueDateTimestamp, TaskStatus status) {
         return Task.builder()
                 .id(id)
                 .title(title)
                 .description(description)
+                .dueDateTimestamp(dueDateTimestamp)
                 .status(status)
                 .createdAt(LocalDateTime.of(2024, 1, 1, 10, 15, 30))
                 .build();

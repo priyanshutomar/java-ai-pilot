@@ -2,6 +2,7 @@ package com.taskmanagement.dto;
 
 import com.taskmanagement.entity.TaskStatus;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.*;
 
@@ -20,6 +21,9 @@ public class TaskRequest {
 
     @Size(max = 5000, message = "Description must not exceed 5000 characters")
     private String description;
+
+    @NotNull(message = "Due date timestamp must not be null")
+    private Long dueDateTimestamp;
 
     private TaskStatus status;
 }
